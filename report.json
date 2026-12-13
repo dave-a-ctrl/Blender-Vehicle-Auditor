@@ -1,0 +1,16 @@
+{
+  "Joined": {
+    "faces": 2,
+    "seam_vertices": 2,
+    "coincident_vertices": 0,
+    "open_seam_edges": 0,
+    "smooth_p95_degrees": 0.0
+  },
+  "Split": {
+    "faces": 2,
+    "seam_vertices": 4,
+    "coincident_vertices": 2,
+    "open_seam_edges": 2,
+    "smooth_p95_degrees": null
+  }
+}

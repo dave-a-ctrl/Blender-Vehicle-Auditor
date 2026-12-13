@@ -1,0 +1,8 @@
+__pycache__/
+*.blend*
+*.fbx
+*.safetensors
+.env*
+.venv/
+output/
+.DS_Store

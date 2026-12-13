@@ -1,5 +1,9 @@
 # Blender Vehicle Auditor
 
+![Two joined faces compared with two faces split at the centerline](media/demo.gif)
+
+[Video · 6 seconds](media/demo.mp4) · [Still image](media/cover.png) · [Portfolio](https://github.com/dave-a-ctrl/dave-a-ctrl)
+
 A reflection can break at the centerline of a hood even when the silhouette looks continuous. This background script checks whether the two halves share vertices and measures changes in face angle.
 
 ~~~sh

@@ -6,7 +6,19 @@
 
 [Video · 6 seconds](media/demo.mp4) · [Still image](media/cover.png) · [Portfolio](https://github.com/dave-a-ctrl/dave-a-ctrl)
 
-A reflection can break at the centerline of a hood even when the silhouette looks continuous. This background script checks whether the two halves share vertices and measures changes in face angle.
+A reflection can break at the centerline of a hood even when the silhouette looks continuous. This Blender add-on and command-line tool checks whether the two halves share vertices and measures changes in face angle.
+
+## Inspect a hood in Blender 5.1
+
+![Blender sidebar showing 13 coincident vertices and 24 open seam edges on a synthetic hood](media/auditor.png)
+
+1. Download [audit.py](audit.py) using **Download raw file**. In Preferences → Add-ons, choose **Install from Disk** and enable Vehicle Auditor.
+2. Select a mesh in Object Mode. In the 3D viewport press **N** and open **Vehicle**.
+3. Choose the world axis, plane position and tolerance. Click **Inspect active mesh**. Run it again after changing the mesh or its transform.
+
+The two halves of this hood meet at 13 positions. Each side has 12 exposed edges along the join, so the panel flags 24. Inspect those edges before deciding whether to merge them.
+
+## Run without the interface
 
 ~~~sh
 blender -b --factory-startup --python-exit-code 1 -P audit.py -- demo

@@ -1,4 +1,8 @@
-"""Inspect base mesh geometry in a disposable Blender background session."""
+"""Inspect base mesh geometry in Blender."""
+bl_info = {"name": "Vehicle Auditor", "author": "Valentin Gaulin",
+           "version": (1, 0, 0), "blender": (5, 1, 0), "category": "Mesh",
+           "location": "3D View > Sidebar > Vehicle"}
+
 import argparse
 import json
 import math
@@ -79,5 +83,79 @@ def main():
     print(result)
 
 
+class VEHICLE_OT_audit(bpy.types.Operator):
+    bl_idname = "vehicle.audit"
+    bl_label = "Inspect active mesh"
+
+    @classmethod
+    def poll(cls, context):
+        obj = context.active_object
+        return obj and obj.type == "MESH" and obj.mode == "OBJECT"
+
+    def execute(self, context):
+        wm = context.window_manager
+        obj = context.active_object
+        result = audit(obj, "XYZ".index(wm.vehicle_axis), wm.vehicle_plane, wm.vehicle_tol)
+        wm.vehicle_snapshot = json.dumps([obj.name, wm.vehicle_axis, wm.vehicle_plane,
+                                          wm.vehicle_tol, result])
+        return {'FINISHED'}
+
+
+class VEHICLE_PT_audit(bpy.types.Panel):
+    bl_label = "Vehicle Auditor"
+    bl_space_type = 'VIEW_3D'
+    bl_region_type = 'UI'
+    bl_category = "Vehicle"
+
+    def draw(self, context):
+        layout = self.layout
+        wm = context.window_manager
+        layout.label(text="World symmetry axis")
+        layout.prop(wm, "vehicle_axis", expand=True)
+        layout.prop(wm, "vehicle_plane")
+        layout.prop(wm, "vehicle_tol")
+        layout.operator("vehicle.audit", icon='VIEWZOOM')
+        if not VEHICLE_OT_audit.poll(context):
+            layout.label(text="Select a mesh in Object Mode")
+            return
+        if not wm.vehicle_snapshot:
+            return
+        name, axis, plane, tol, data = json.loads(wm.vehicle_snapshot)
+        if (context.active_object.name, wm.vehicle_axis, wm.vehicle_plane,
+                wm.vehicle_tol) != (name, axis, plane, tol):
+            return
+        box = layout.box()
+        box.label(text="Last check / " + name, icon='MESH_DATA')
+        for key, label in (("faces", "Faces"), ("seam_vertices", "Seam vertices"),
+                           ("coincident_vertices", "Coincident vertices"),
+                           ("open_seam_edges", "Open seam edges"),
+                           ("smooth_p95_degrees", "Smooth p95 (deg)")):
+            row = box.row()
+            row.alert = key in ("coincident_vertices", "open_seam_edges") and bool(data[key])
+            row.label(text=label)
+            row.label(text=str(data[key] if data[key] is not None else "N/A"))
+        layout.label(text="Run again after edits", icon='INFO')
+
+
+def register():
+    wm = bpy.types.WindowManager
+    wm.vehicle_axis = bpy.props.EnumProperty(items=[(a, a, "") for a in "XYZ"])
+    wm.vehicle_plane = bpy.props.FloatProperty(name="Plane", precision=4)
+    wm.vehicle_tol = bpy.props.FloatProperty(name="Tolerance", default=.002, min=.000001, precision=6)
+    wm.vehicle_snapshot = bpy.props.StringProperty(options={'SKIP_SAVE'})
+    bpy.utils.register_class(VEHICLE_OT_audit)
+    bpy.utils.register_class(VEHICLE_PT_audit)
+
+
+def unregister():
+    bpy.utils.unregister_class(VEHICLE_PT_audit)
+    bpy.utils.unregister_class(VEHICLE_OT_audit)
+    for field in ("vehicle_axis", "vehicle_plane", "vehicle_tol", "vehicle_snapshot"):
+        delattr(bpy.types.WindowManager, field)
+
+
 if __name__ == "__main__":
-    main()
+    if bpy.app.background:
+        main()
+    else:
+        register()

@@ -2,9 +2,7 @@
 
 [![Mesh audit](https://github.com/dave-a-ctrl/Blender-Vehicle-Auditor/actions/workflows/checks.yml/badge.svg?branch=main)](https://github.com/dave-a-ctrl/Blender-Vehicle-Auditor/actions/workflows/checks.yml)
 
-![Two joined faces compared with two faces split at the centerline](media/demo.gif)
-
-[Video · 6 seconds](media/demo.mp4) · [Still image](media/cover.png) · [Portfolio](https://github.com/dave-a-ctrl/dave-a-ctrl)
+[Portfolio](https://github.com/dave-a-ctrl/dave-a-ctrl)
 
 A reflection can break at the centerline of a hood even when the silhouette looks continuous. This Blender add-on and command-line tool checks whether the two halves share vertices and measures changes in face angle.
 
@@ -14,7 +12,11 @@ A reflection can break at the centerline of a hood even when the silhouette look
 
 1. Download [audit.py](audit.py) using **Download raw file**. In Preferences → Add-ons, choose **Install from Disk** and enable Vehicle Auditor.
 2. Select a mesh in Object Mode. In the 3D viewport press **N** and open **Vehicle**.
-3. Choose the world axis, plane position and tolerance. Click **Inspect active mesh**. Run it again after changing the mesh or its transform.
+3. Choose the world axis across the car (usually X) and click **Inspect active mesh**. The result shows the plane used. Run again after moving or editing geometry.
+
+**Auto center** takes the midpoint between the minimum and maximum vertex coordinates on that axis. In this example the hood sits at X = 2.5. For a multi-part car, select the vehicle meshes and make the part to inspect active last. They share a center, and only the active mesh is audited.
+
+A single mirror, an open door or unrelated scenery can shift that midpoint. For a known centerline, open **Advanced → Manual plane**, enter the world coordinate and inspect again. **Advanced** also contains the tolerance. The tool assumes a world-aligned vehicle.
 
 The two halves of this hood meet at 13 positions. Each side has 12 exposed edges along the join, so the panel flags 24. Inspect those edges before deciding whether to merge them.
 
@@ -34,6 +36,8 @@ Use Blender 5.1 on your PATH. The demo builds two panels in memory and writes re
 
 The split panel looks identical from above. Its two center edges have only one adjacent face each. Check the seam in wireframe before welding. Real panel gaps can be intentional.
 
+Run the center and override checks with `blender -b --factory-startup --python-exit-code 1 -P test_center.py`.
+
 ## My contribution
 
 I chose the hood centerline as a test for broken reflections. I compared two identical silhouettes with different vertex connectivity and kept the audit read-only so an artist can decide which seams are intentional.
@@ -41,7 +45,7 @@ I chose the hood centerline as a test for broken reflections. I compared two ide
 ## Scope
 
 - Accepts FBX or BLEND. Uses world coordinates and base meshes before modifiers. Each object is inspected independently.
-- The default symmetry plane is X = 0. Set --tolerance in scene units (default 0.002). The duplicate search radius is 0.0001.
+- The CLI calculates one center across all scene meshes. Use --plane 0 to force the world origin. Set --tolerance in scene units (default 0.002). The duplicate search radius is 0.0001.
 - The p95 statistic covers manifold edges below 20 degrees across each mesh. A null value means there are no qualifying edges.
 
 Adapted from my vehicle preparation scripts with AI assistance. All example geometry is generated locally.

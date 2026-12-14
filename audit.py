@@ -1,6 +1,6 @@
 """Inspect base mesh geometry in Blender."""
 bl_info = {"name": "Vehicle Auditor", "author": "Valentin Gaulin",
-           "version": (1, 0, 0), "blender": (5, 1, 0), "category": "Mesh",
+           "version": (1, 1, 0), "blender": (5, 1, 0), "category": "Mesh",
            "location": "3D View > Sidebar > Vehicle"}
 
 import argparse
@@ -21,6 +21,20 @@ def sample(split):
                      [], faces if split else [faces[0], (2, 4, 5, 3)])
     mesh.update()
     return bpy.data.objects.new("Split" if split else "Joined", mesh)
+
+
+def center_plane(objects, axis):
+    """Midpoint of the combined base meshes along one world axis."""
+    low, high = math.inf, -math.inf
+    for obj in objects:
+        matrix = obj.matrix_world
+        for vertex in obj.data.vertices:
+            value = (matrix @ vertex.co)[axis]
+            low = min(low, value)
+            high = max(high, value)
+    if not math.isfinite(low + high):
+        raise ValueError("No valid mesh vertices for automatic centering")
+    return (low + high) / 2
 
 
 def audit(obj, axis, plane, tolerance):
@@ -52,7 +66,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("source", help="demo, .fbx or .blend")
     parser.add_argument("--axis", choices=list("xyz"), default="x")
-    parser.add_argument("--plane", type=float, default=0)
+    parser.add_argument("--plane", type=float, help="Override the shared world-space midpoint")
     parser.add_argument("--tolerance", type=float, default=0.002)
     parser.add_argument("--output", default="report.json")
     args = parser.parse_args(sys.argv[sys.argv.index("--")+1:])
@@ -73,14 +87,29 @@ def main():
         objects = bpy.context.scene.objects
     else:
         parser.error("Expected demo, .blend or .fbx")
-    result = {obj.name: audit(obj, "xyz".index(args.axis), args.plane, args.tolerance)
-              for obj in objects if obj.type == "MESH"}
-    if args.source == "demo":
+    meshes = [obj for obj in objects if obj.type == "MESH"]
+    axis = "xyz".index(args.axis)
+    plane = args.plane if args.plane is not None else center_plane(meshes, axis)
+    print(f"Inspection plane {args.axis.upper()} = {plane:.6f}")
+    result = {obj.name: audit(obj, axis, plane, args.tolerance) for obj in meshes}
+    if args.source == "demo" and axis == 0 and plane == 0 and args.tolerance <= 1:
         assert result["Split"]["coincident_vertices"] == 2
         assert result["Split"]["open_seam_edges"] == 2
         assert result["Joined"]["open_seam_edges"] == 0
     output.write_text(json.dumps(result, indent=2) + "\n", encoding="utf8")
     print(result)
+
+
+def reference_meshes(context):
+    active = context.active_object
+    return [active] + [o for o in context.selected_objects if o.type == 'MESH' and o != active]
+
+
+def settings(context):
+    wm = context.window_manager
+    reference = [] if wm.vehicle_manual else sorted(o.name for o in reference_meshes(context))
+    return [context.active_object.name, wm.vehicle_axis, wm.vehicle_tol,
+            wm.vehicle_plane if wm.vehicle_manual else None, reference]
 
 
 class VEHICLE_OT_audit(bpy.types.Operator):
@@ -95,9 +124,16 @@ class VEHICLE_OT_audit(bpy.types.Operator):
     def execute(self, context):
         wm = context.window_manager
         obj = context.active_object
-        result = audit(obj, "XYZ".index(wm.vehicle_axis), wm.vehicle_plane, wm.vehicle_tol)
-        wm.vehicle_snapshot = json.dumps([obj.name, wm.vehicle_axis, wm.vehicle_plane,
-                                          wm.vehicle_tol, result])
+        axis = "XYZ".index(wm.vehicle_axis)
+        wm.vehicle_snapshot = ""
+        try:
+            plane = (wm.vehicle_plane if wm.vehicle_manual
+                     else center_plane(reference_meshes(context), axis))
+        except ValueError as error:
+            self.report({'ERROR'}, str(error))
+            return {'CANCELLED'}
+        result = audit(obj, axis, plane, wm.vehicle_tol)
+        wm.vehicle_snapshot = json.dumps([settings(context), plane, result])
         return {'FINISHED'}
 
 
@@ -112,20 +148,30 @@ class VEHICLE_PT_audit(bpy.types.Panel):
         wm = context.window_manager
         layout.label(text="World symmetry axis")
         layout.prop(wm, "vehicle_axis", expand=True)
-        layout.prop(wm, "vehicle_plane")
-        layout.prop(wm, "vehicle_tol")
+        if not wm.vehicle_manual:
+            layout.label(text="Auto center · selected meshes")
+        else:
+            layout.label(text=f"Manual plane · {wm.vehicle_plane:.6f}")
+        layout.prop(wm, "vehicle_advanced", text="Advanced", emboss=False,
+                    icon='TRIA_DOWN' if wm.vehicle_advanced else 'TRIA_RIGHT')
+        if wm.vehicle_advanced:
+            advanced = layout.box()
+            advanced.prop(wm, "vehicle_manual")
+            if wm.vehicle_manual:
+                advanced.prop(wm, "vehicle_plane")
+            advanced.prop(wm, "vehicle_tol")
         layout.operator("vehicle.audit", icon='VIEWZOOM')
         if not VEHICLE_OT_audit.poll(context):
             layout.label(text="Select a mesh in Object Mode")
             return
         if not wm.vehicle_snapshot:
             return
-        name, axis, plane, tol, data = json.loads(wm.vehicle_snapshot)
-        if (context.active_object.name, wm.vehicle_axis, wm.vehicle_plane,
-                wm.vehicle_tol) != (name, axis, plane, tol):
+        previous, plane, data = json.loads(wm.vehicle_snapshot)
+        if settings(context) != previous:
             return
         box = layout.box()
-        box.label(text="Last check / " + name, icon='MESH_DATA')
+        box.label(text="Last check / " + context.active_object.name, icon='MESH_DATA')
+        box.label(text=f"Plane {wm.vehicle_axis} = {plane:.6f}")
         for key, label in (("faces", "Faces"), ("seam_vertices", "Seam vertices"),
                            ("coincident_vertices", "Coincident vertices"),
                            ("open_seam_edges", "Open seam edges"),
@@ -140,7 +186,9 @@ class VEHICLE_PT_audit(bpy.types.Panel):
 def register():
     wm = bpy.types.WindowManager
     wm.vehicle_axis = bpy.props.EnumProperty(items=[(a, a, "") for a in "XYZ"])
-    wm.vehicle_plane = bpy.props.FloatProperty(name="Plane", precision=4)
+    wm.vehicle_advanced = bpy.props.BoolProperty(name="Advanced")
+    wm.vehicle_manual = bpy.props.BoolProperty(name="Manual plane", default=False)
+    wm.vehicle_plane = bpy.props.FloatProperty(name="Plane", precision=6)
     wm.vehicle_tol = bpy.props.FloatProperty(name="Tolerance", default=.002, min=.000001, precision=6)
     wm.vehicle_snapshot = bpy.props.StringProperty(options={'SKIP_SAVE'})
     bpy.utils.register_class(VEHICLE_OT_audit)
@@ -150,7 +198,8 @@ def register():
 def unregister():
     bpy.utils.unregister_class(VEHICLE_PT_audit)
     bpy.utils.unregister_class(VEHICLE_OT_audit)
-    for field in ("vehicle_axis", "vehicle_plane", "vehicle_tol", "vehicle_snapshot"):
+    for field in ("vehicle_axis", "vehicle_plane", "vehicle_tol", "vehicle_snapshot",
+                  "vehicle_advanced", "vehicle_manual"):
         delattr(bpy.types.WindowManager, field)
 
 

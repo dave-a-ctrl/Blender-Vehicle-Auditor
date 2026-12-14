@@ -20,6 +20,18 @@ A single mirror, an open door or unrelated scenery can shift that midpoint. For 
 
 The two halves of this hood meet at 13 positions. Each side has 12 exposed edges along the join, so the panel flags 24. Inspect those edges before deciding whether to merge them.
 
+## Select seam candidates and export a report
+
+**Inspect and select** runs a fresh check and enters Edit Mode when candidates exist. Blender highlights both ends of open seam edges and both sides of coincident pairs. Press Numpad **.** to frame the selection. Hidden vertices stay hidden. The action isolates the active object for editing, replacing the previous selection. Use Undo to restore it.
+
+**Export JSON** saves the last check, including the mesh name, reference meshes, world plane, tolerance and counts. Check the name on the button and rerun after edits. The report can contain private object names.
+
+### Corvette C7 check
+
+In Blender 5.1 I ran the add-on on a single base mesh with **2,193,994 faces**, using world Y and a tolerance of 0.002 scene units. The automatic center was within 0.000001 units of zero. Of 6,250 vertices near the plane, Blender selected **1,120 unique candidates**. The report counted 641 redundant vertices and 37 open edges. Selection includes the matching vertices, and an edge and a pair can share a vertex.
+
+These are review candidates. Trim boundaries and disconnected parts can be intentional. The test checked the selection against the exported count and left the original file untouched. The production mesh stays private.
+
 ## Run without the interface
 
 ~~~sh

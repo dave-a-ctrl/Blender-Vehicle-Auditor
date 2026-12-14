@@ -2,8 +2,10 @@
 import json
 from pathlib import Path
 import sys
+import tempfile
 
 import bpy
+import bmesh
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import audit
@@ -46,6 +48,22 @@ def run():
     wm.vehicle_manual = False
     side.select_set(False)
     assert inspect() == (2.5, 2)
+    assert bpy.ops.vehicle.audit(highlight=True) == {'FINISHED'}
+    assert ctx.mode == 'EDIT_MESH'
+    selected = [v for v in bmesh.from_edit_mesh(hood.data).verts if v.select]
+    assert len(selected) == 4 and all(v.co.x == 0 for v in selected)
+    with tempfile.TemporaryDirectory() as folder:
+        path = Path(folder) / "check.json"
+        assert bpy.ops.vehicle.export_audit(filepath=str(path)) == {'FINISHED'}
+        report = json.loads(path.read_text(encoding="utf8"))
+        assert report["results"]["flagged_vertices"] == 4
+        assert report["plane"] == 2.5 and report["automatic"]
+    bpy.ops.object.mode_set(mode='OBJECT')
+    assert len(hood.data.vertices) == 8
+    wm.vehicle_manual = True
+    wm.vehicle_plane = 0
+    assert bpy.ops.vehicle.audit(highlight=True) == {'FINISHED'}
+    assert ctx.mode == 'OBJECT'
     print("Center checks passed")
 
 

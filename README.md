@@ -6,6 +6,10 @@
 
 A reflection can break at the centerline of a hood even when the silhouette looks continuous. This Blender add-on and command-line tool checks whether the two halves share vertices and measures changes in face angle.
 
+![Corvette C7 in Blender 5.1 with the Vehicle Auditor panel showing 1,120 flagged vertices](media/corvette-audit.png)
+
+*Corvette C7 in Solid view with temporary viewport colors. The orange outline marks the active object. [See the selected vertices in Edit Mode](#corvette-c7-check).*
+
 ## Inspect a hood in Blender 5.1
 
 ![Blender sidebar showing 13 coincident vertices and 24 open seam edges on a synthetic hood](media/auditor.png)
@@ -27,6 +31,10 @@ The two halves of this hood meet at 13 positions. Each side has 12 exposed edges
 **Export JSON** saves the last check, including the mesh name, reference meshes, world plane, tolerance and counts. Check the name on the button and rerun after edits. The report can contain private object names.
 
 ### Corvette C7 check
+
+![Blender Edit Mode close-up with orange vertices selected along the center of the Corvette front emblem](media/corvette-selection.png)
+
+The orange vertices mark a cluster at the center of the front emblem. This is one place to check whether adjacent parts should stay separate before merging any vertices. The selection count at the top left covers the whole car.
 
 In Blender 5.1 I ran the add-on on a single base mesh with **2,193,994 faces**, using world Y and a tolerance of 0.002 scene units. The automatic center was within 0.000001 units of zero. Of 6,250 vertices near the plane, Blender selected **1,120 unique candidates**. The report counted 641 redundant vertices and 37 open edges. Selection includes the matching vertices, and an edge and a pair can share a vertex.
 

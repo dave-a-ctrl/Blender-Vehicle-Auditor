@@ -1,5 +1,7 @@
 # Blender Vehicle Auditor
 
+[![Mesh audit](https://github.com/dave-a-ctrl/Blender-Vehicle-Auditor/actions/workflows/checks.yml/badge.svg?branch=main)](https://github.com/dave-a-ctrl/Blender-Vehicle-Auditor/actions/workflows/checks.yml)
+
 ![Two joined faces compared with two faces split at the centerline](media/demo.gif)
 
 [Video · 6 seconds](media/demo.mp4) · [Still image](media/cover.png) · [Portfolio](https://github.com/dave-a-ctrl/dave-a-ctrl)

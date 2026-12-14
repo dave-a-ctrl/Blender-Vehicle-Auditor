@@ -5,8 +5,8 @@ import math
 from pathlib import Path
 import sys
 
-import bmesh
 import bpy
+import bmesh
 
 
 def sample(split):

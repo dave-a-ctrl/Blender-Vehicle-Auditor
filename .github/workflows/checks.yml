@@ -14,11 +14,13 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           persist-credentials: false
-      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
-        with:
-          python-version: '3.13'
-      - name: Mesh audit
+      - name: Verify and unpack Blender 5.1
+        working-directory: ${{ runner.temp }}
         run: |
-          python -m pip install bpy==5.1.0
-          python audit.py -- demo
-          python -c "import json; assert json.load(open('report.json')) == json.load(open('examples/report.json'))"
+          curl -fsSL --retry 3 https://download.blender.org/release/Blender5.1/blender-5.1.0-linux-x64.tar.xz -o blender.tar.xz
+          echo '7f2475990613c8d4c7ac5697803fcf40d09541c1fd8c23936f4b07a169a920c7  blender.tar.xz' | sha256sum --check
+          tar -xf blender.tar.xz
+      - name: Check both seam conditions and compare the report
+        run: |
+          "$RUNNER_TEMP/blender-5.1.0-linux-x64/blender" -b --factory-startup --python-exit-code 1 -P audit.py -- demo
+          python3 -c "import json; assert json.load(open('report.json')) == json.load(open('examples/report.json'))"
